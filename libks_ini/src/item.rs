@@ -71,6 +71,7 @@ impl From<SectionItem> for Item {
 pub struct PropertyItem {
     pub key: Span,
     pub value: Span,
+    pub value_is_quoted: bool,
     pub padding: Padding4,
     pub line_ending: LineEnding,
 }
@@ -80,6 +81,7 @@ impl PropertyItem {
         PropertyItem {
             key: self.key.into_owned(source.as_ref()),
             value: self.value.into_owned(source.as_ref()),
+            value_is_quoted: self.value_is_quoted,
             padding: self.padding.into_owned(source.as_ref()),
             line_ending: self.line_ending,
         }
@@ -258,7 +260,12 @@ pub mod sourced {
             let before_eq = item.padding.1.to_str(source);
             let after_eq = item.padding.2.to_str(source);
             let after = item.padding.3.to_str(source);
-            write!(f, "{before}{key}{before_eq}={after_eq}{value}{after}{}", item.line_ending)
+            if item.value_is_quoted {
+                write!(f, "{before}{key}{before_eq}={after_eq}\"{value}\"{after}{}", item.line_ending)
+            }
+            else {
+                write!(f, "{before}{key}{before_eq}={after_eq}{value}{after}{}", item.line_ending)
+            }
         }
     }
     

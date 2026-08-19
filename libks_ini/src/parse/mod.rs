@@ -71,12 +71,28 @@ impl<'a> Iterator for Parser<'a> {
                     
                     let value_untrimmed = &source[eq_index + 1..trimmed.end];
                     let value_start = eq_index + 1 + trimmed_range_start(value_untrimmed);
-                    let value = Span::from(value_start..trimmed.end);
                     let after_eq = Span::from(eq_index + 1..value_start);
+                    
+                    // If the trimmed range begins and ends with a quote, this is a quoted value, so mark it as such
+                    // and remove the quotes from the range. Note that we're implicitly checking that the trimmed
+                    // value string is at least 2 characters.
+                    let mut value_trimmed_chars = source[value_start..trimmed.end].chars();
+                    let value_is_quoted =
+                        value_trimmed_chars.by_ref().next() == Some('"')
+                        && value_trimmed_chars.last() == Some('"');
+                    
+                    let value =
+                        if value_is_quoted {
+                            Span::from(value_start + 1..trimmed.end - 1)
+                        }
+                        else {
+                            Span::from(value_start..trimmed.end)
+                        };
                     
                     Item::Property(PropertyItem {
                         key,
                         value,
+                        value_is_quoted,
                         padding: Padding4(ws_before, before_eq, after_eq, ws_after),
                         line_ending,
                     })
@@ -180,7 +196,7 @@ ShiftEffect(A)=False
             section!("x1000y1000", pad=padding!(0, 2)),
             prop!("ShiftVisible(A)" => "False", pad=padding!(0, 0, 2, 0)),
             prop!("ShiftEffect(A)" => "False", pad=padding!(0, 0, 0, 2)),
-            prop!("ShiftSound(A)" => "None", pad=padding!(2, 2, 2, 2), end=LineEnding::None),
+            prop!("ShiftSound(A)" => "None", pad=padding!(2, 2, 2, 2), end=LineEnding::None, quoted=false),
         ];
         assert_eq!(actual, expected);
     }
@@ -212,6 +228,34 @@ ShiftSound(A)=None\r\n\
             prop!("ShiftEffect(A)" => "False", end=LineEnding::Lf),
             prop!("ShiftSound(A)" => "None", end=LineEnding::CrLf),
             blank!("", end=LineEnding::None),
+        ];
+        assert_eq!(actual, expected);
+     }
+     
+     #[test]
+     fn parser_handles_quoted_values_correctly() {
+        let source = "\
+[x1000y1000]
+Sign(A)=\"Hello World 1\"
+Sign2(A)=  \"Hello World 2\"  \n\
+Sign3(A)=\"  Hello World 3  \"
+Sign4(A)=\"\"Hello\" \"World 4\"\"
+Sign5(A)=\"Hello World 5\"?
+Sign6(A)=\"Hello World 6
+\"Sign7(A)\"=Hello World 7";
+        let parser = Parser::new(source);
+        let actual: Vec<_> = parser
+            .map(|item| item.into_owned(source))
+            .collect();
+        let expected = [
+            section!("x1000y1000"),
+            prop!("Sign(A)" => "Hello World 1", quoted=true),
+            prop!("Sign2(A)" => "Hello World 2", pad=padding!(0, 0, 2, 2), end=LineEnding::Lf, quoted=true),
+            prop!("Sign3(A)" => "  Hello World 3  ", quoted=true),
+            prop!("Sign4(A)" => "\"Hello\" \"World 4\"", quoted=true),
+            prop!("Sign5(A)" => "\"Hello World 5\"?"),
+            prop!("Sign6(A)" => "\"Hello World 6"),
+            prop!("\"Sign7(A)\"" => "Hello World 7", end=LineEnding::None),
         ];
         assert_eq!(actual, expected);
      }

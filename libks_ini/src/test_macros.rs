@@ -56,22 +56,26 @@ macro_rules! section {
 }
 
 macro_rules! prop {
-    ($key:literal => $value:literal, pad=$padding:expr, end=$ending:expr) => {
+    ($key:literal => $value:literal, pad=$padding:expr, end=$ending:expr, quoted=$quoted:expr) => {
         crate::item::Item::Property(crate::item::PropertyItem {
             key: $key.into(),
             value: $value.into(),
+            value_is_quoted: $quoted,
             padding: $padding,
             line_ending: $ending,
         })
     };
     ($key:literal => $value:literal, end=$ending:expr) => {
-        prop!($key => $value, pad=crate::whitespace::Padding4::default(), end=$ending)
+        prop!($key => $value, pad=crate::whitespace::Padding4::default(), end=$ending, quoted=false)
     };
     ($key:literal => $value:literal, pad=$padding:expr) => {
-        prop!($key => $value, pad=$padding, end=crate::whitespace::LineEnding::default())
+        prop!($key => $value, pad=$padding, end=crate::whitespace::LineEnding::default(), quoted=false)
+    };
+    ($key:literal => $value:literal, quoted=$quoted:expr) => {
+        prop!($key => $value, pad=crate::whitespace::Padding4::default(), end=crate::whitespace::LineEnding::default(), quoted=$quoted)
     };
     ($key:literal => $value:literal) => {
-        prop!($key => $value, pad=crate::whitespace::Padding4::default(), end=crate::whitespace::LineEnding::default())
+        prop!($key => $value, pad=crate::whitespace::Padding4::default(), end=crate::whitespace::LineEnding::default(), quoted=false)
     };
 }
 

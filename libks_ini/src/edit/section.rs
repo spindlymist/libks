@@ -264,6 +264,7 @@ impl<'a> SectionWriter<'a> {
         let item = PropertyItem {
             key: Span::String(key.into()),
             value: Span::String(value.into()),
+            value_is_quoted: false,
             padding: Padding4::default(),
             line_ending: self.section.header.line_ending,
         };
